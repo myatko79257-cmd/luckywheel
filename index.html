@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Wheel - Digital Way (Google Sheet Integrated)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pyidaungsu:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Pyidaungsu', sans-serif;
+            background: radial-gradient(circle, #0f172a 0%, #020617 100%);
+            color: white;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 380px;
+            height: 380px;
+            margin: 20px auto;
+        }
+
+        #wheelCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 10px solid #ffd700;
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.2);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 46px;
+            height: 46px;
+            background: #ef4444;
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+            z-index: 40;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+        }
+
+        .spin-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90px;
+            height: 90px;
+            background: radial-gradient(circle, #ffd700, #b8860b);
+            border: 5px solid #fff;
+            border-radius: 50%;
+            color: #000;
+            font-weight: 800;
+            cursor: pointer;
+            z-index: 50;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        .spin-btn:disabled {
+            background: #4b5563;
+            border-color: #6b7280;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: #ffffff;
+            color: #1a1a2e;
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0.3) translateY(-1000px); opacity: 0; }
+            60% { transform: scale(1.1) translateY(20px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); }
+        }
+
+        .gold-text {
+            background: linear-gradient(to right, #bf953f, #fcf6ba, #b38728, #fbf5b7, #aa771c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center py-12 px-6">
+
+    <h1 class="text-5xl font-extrabold mb-3 gold-text drop-shadow-lg">LUCKY WHEEL</h1>
+    <p class="text-blue-300 text-lg mb-10 tracking-wide font-semibold">စူပါကံစမ်းမဲ အစီအစဉ်</p>
+
+    <!-- Code Input Section -->
+    <div class="bg-slate-800/50 p-8 rounded-3xl border border-slate-700 backdrop-blur-xl shadow-2xl w-full max-md mb-10">
+        <label class="block text-sm font-medium mb-3 text-slate-300">ကုဒ်နံပါတ် ဖြည့်စွက်ပါ</label>
+        <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="couponCode" placeholder="ဥပမာ- 00125" 
+                class="bg-slate-900 border border-slate-600 rounded-xl px-5 py-3 flex-1 focus:outline-none focus:border-yellow-500 text-white font-mono text-lg transition-all">
+            <button onclick="validateCode()" id="verifyBtn" 
+                class="bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-black px-6 py-3 rounded-xl transition-all transform active:scale-95">
+                VERIFY
+            </button>
+        </div>
+        <p id="statusMsg" class="mt-4 text-center font-medium hidden"></p>
+    </div>
+
+    <!-- Wheel Section -->
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="600" height="600"></canvas>
+        <button id="spinBtn" class="spin-btn" disabled onclick="startSpin()">SPIN</button>
+    </div>
+
+    <!-- Contact Buttons -->
+    <div class="flex flex-col gap-4 mt-12 w-full max-w-xs">
+        <a href="https://www.t.me/digitalway" target="_blank" class="bg-sky-500 hover:bg-sky-400 text-white py-4 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-xl">
+            <span class="font-bold">Telegram ဆက်သွယ်ရန်</span>
+        </a>
+        <a href="viber://link" class="bg-purple-600 hover:bg-purple-500 text-white py-4 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-xl">
+            <span class="font-bold">Viber ဆက်သွယ်ရန်</span>
+        </a>
+    </div>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="modal">
+        <div class="modal-content shadow-2xl border-b-8 border-red-500">
+            <h2 class="text-2xl font-black mb-2 text-slate-800">ရလဒ်ထွက်ပေါ်လာပါပြီ</h2>
+            <div id="prizeResult" class="text-5xl font-black text-red-600 my-6 py-4 bg-red-50 rounded-2xl">ဗလာ</div>
+            <p id="modalMsg" class="text-xl font-bold text-slate-600 mb-8 italic">စိတ်မကောင်းပါဘူး၊ နောက်တစ်ကြိမ် ထပ်မံကြိုးစားကြည့်ပါ။</p>
+            <button onclick="closeModal()" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold text-lg hover:bg-black transition-colors shadow-lg">
+                အိုကေ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // သင့်ရဲ့ Google Apps Script Web App URL ကို ဒီမှာ ထည့်ပါ
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBm5IELacsg52rbj8Hfb1l3iZkseAu01GrhPdRBA8WSpqwQbsgrga8uFheKIesI2Me/exec";
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const statusMsg = document.getElementById('statusMsg');
+
+        const prizes = ['ကား', 'ဆိုင်ကယ်', '၁၀ သိန်း', 'သိန်း ၁၀၀', 'ဗလာ', 'ငါးသောင်း', 'တစ်သိန်း', 'ရွှေလက်စွပ်', 'ဖုန်းကတ်', 'iPhone 15', 'Laptop', 'တစ်သောင်း', 'ဗလာ'];
+        const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316', '#6366f1', '#14b8a6', '#f43f5e', '#84cc16', '#d946ef'];
+
+        let isSpinning = false;
+        let isVerified = false;
+
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 10;
+            const sliceAngle = (2 * Math.PI) / prizes.length;
+
+            prizes.forEach((prize, i) => {
+                const angle = i * sliceAngle;
+                ctx.beginPath();
+                ctx.fillStyle = colors[i];
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(255,255,255,0.2)";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sliceAngle / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "white";
+                ctx.font = "bold 20px Pyidaungsu";
+                ctx.shadowColor = "black";
+                ctx.shadowBlur = 4;
+                ctx.fillText(prize, radius - 40, 10);
+                ctx.restore();
+            });
+        }
+
+        drawWheel();
+
+        // Google Sheet နဲ့ ချိတ်ဆက်ပြီး ကုဒ်စစ်ဆေးခြင်း
+        async function validateCode() {
+            const code = document.getElementById('couponCode').value.trim();
+            const verifyBtn = document.getElementById('verifyBtn');
+
+            if(!code) return;
+
+            statusMsg.classList.remove('hidden');
+            statusMsg.innerText = "ကုဒ်ကို စစ်ဆေးနေပါသည်...";
+            statusMsg.className = "mt-4 text-center text-yellow-400 animate-pulse";
+            verifyBtn.disabled = true;
+
+            try {
+                // Apps Script URL သို့ လှမ်းခေါ်ခြင်း
+                const response = await fetch(`${SCRIPT_URL}?code=${code}`);
+                const result = await response.text();
+
+                if (result === "valid") {
+                    isVerified = true;
+                    statusMsg.innerText = "✅ ကုဒ်မှန်ကန်ပါသည်။ ကံစမ်းနိုင်ပါပြီ။";
+                    statusMsg.className = "mt-4 text-center text-green-400 font-bold";
+                    spinBtn.disabled = false;
+                } else {
+                    statusMsg.innerText = "❌ ကုဒ်မှားယွင်းနေပါသည် (သို့) သုံးပြီးသားဖြစ်နေပါသည်။";
+                    statusMsg.className = "mt-4 text-center text-red-400 font-bold";
+                    verifyBtn.disabled = false;
+                }
+            } catch (error) {
+                console.error(error);
+                statusMsg.innerText = "⚠️ စနစ်ချို့ယွင်းချက်ရှိနေပါသည်။ နောက်မှ ထပ်စမ်းပါ။";
+                statusMsg.className = "mt-4 text-center text-orange-400";
+                verifyBtn.disabled = false;
+            }
+        }
+
+        function startSpin() {
+            if (isSpinning || !isVerified) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            const sliceDegree = 360 / prizes.length;
+            const targetIndex = 4; // ဗလာ
+            const rotations = 10;
+            const stopAngle = (rotations * 360) + (270 - (targetIndex * sliceDegree) - (sliceDegree / 2));
+
+            canvas.style.transition = 'transform 5s cubic-bezier(0.2, 0, 0.1, 1)';
+            canvas.style.transform = `rotate(${stopAngle}deg)`;
+
+            setTimeout(() => {
+                showResult();
+            }, 5200);
+        }
+
+        function showResult() {
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            document.getElementById('resultModal').style.display = 'flex';
+            isSpinning = false;
+        }
+
+        function closeModal() {
+            document.getElementById('resultModal').style.display = 'none';
+            canvas.style.transition = 'none';
+            canvas.style.transform = 'rotate(0deg)';
+            document.getElementById('couponCode').value = '';
+            document.getElementById('verifyBtn').disabled = false;
+            statusMsg.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
